@@ -1,17 +1,16 @@
+import argparse
 import os
 import sys
 import glob
 import csv
 import json
 import ast
-import shutil
+import tempfile
 import psycopg2
-from kaggle.api.kaggle_api_extended import KaggleApi
 
 from backend.config.db_settings import HOST, DATABASE, USER, PASSWORD
 
 DATASET_NAME = "calebmwelsh/anilist-anime-dataset"
-TEMP_DIR = "./temp_kaggle_dataset"
 
 INSERT_SQL = """
 INSERT INTO anime_data (
@@ -22,13 +21,21 @@ INSERT INTO anime_data (
 )
 VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
 ON CONFLICT (id) DO UPDATE SET
+    id_mal = EXCLUDED.id_mal,
     title_english = EXCLUDED.title_english,
+    season_year = EXCLUDED.season_year,
+    format = EXCLUDED.format,
+    is_adult = EXCLUDED.is_adult,
     mean_score = EXCLUDED.mean_score,
     popularity = EXCLUDED.popularity,
     favourites = EXCLUDED.favourites,
     status = EXCLUDED.status,
     episode_number = EXCLUDED.episode_number,
+    description = EXCLUDED.description,
     cover_image = EXCLUDED.cover_image,
+    trailer_id = EXCLUDED.trailer_id,
+    trailer_site = EXCLUDED.trailer_site,
+    season = EXCLUDED.season,
     tags = EXCLUDED.tags,
     genres = EXCLUDED.genres,
     relations = EXCLUDED.relations,
@@ -168,33 +175,37 @@ def convert_creators(studios_raw, staff_raw, is_manga):
     return json.dumps(res)
 
 
-def download_and_extract_dataset():
+def download_and_extract_dataset(temp_dir):
+    from kaggle.api.kaggle_api_extended import KaggleApi
+
     print(f"[{DATASET_NAME}] API KAGGLE iniciation")
     api = KaggleApi()
     api.authenticate()
 
-    if not os.path.exists(TEMP_DIR):
-        os.makedirs(TEMP_DIR)
-
     print("Dowloading and upack newest set")
-    api.dataset_download_files(DATASET_NAME, path=TEMP_DIR, unzip=True)
+    api.dataset_download_files(DATASET_NAME, path=temp_dir, unzip=True)
     print("Downloading ended")
 
 
-def process_and_insert():
-    csv_files = glob.glob(os.path.join(TEMP_DIR, "*.csv"))
-    if not csv_files:
-        print("Error no CSV file found")
-        return
-
-    csv_file_path = csv_files[0]
-    csv.field_size_limit(sys.maxsize)
+def process_and_insert(csv_file_path):
+    # Windows uses a smaller C long than Linux for this API.
+    field_limit = sys.maxsize
+    while True:
+        try:
+            csv.field_size_limit(field_limit)
+            break
+        except OverflowError:
+            field_limit //= 10
 
     print(f"Mapping data from : {csv_file_path}")
     packed_data = []
 
     with open(csv_file_path, mode='r', encoding='utf-8') as file:
         reader = csv.DictReader(file)
+        required = {"id", "format", "genres", "tags"}
+        missing = required - set(reader.fieldnames or [])
+        if missing:
+            raise ValueError(f"Dataset is missing required columns: {', '.join(sorted(missing))}")
 
         for row in reader:
             media_id = safe_int(row.get("id"))
@@ -233,6 +244,8 @@ def process_and_insert():
             )
             packed_data.append(record)
 
+    if not packed_data:
+        raise ValueError("The dataset contains no importable records.")
     print(f"Processed {len(packed_data)} records. Importing do PostgreSQL...")
 
     chunk_size = 2000
@@ -244,7 +257,6 @@ def process_and_insert():
                 for i in range(0, len(packed_data), chunk_size):
                     chunk = packed_data[i: i + chunk_size]
                     cur.executemany(INSERT_SQL, chunk)
-                    conn.commit()
                     print(f"  -> Saved: {i}–{i + len(chunk)} / {len(packed_data)}")
         print("\nSucces! Database updated.")
     except Exception as e:
@@ -252,17 +264,23 @@ def process_and_insert():
         raise
 
 
-def cleanup():
-    if os.path.exists(TEMP_DIR):
-        shutil.rmtree(TEMP_DIR)
-        print("Removed temporary files")
-
-
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Import a compatible dataset into Indoga")
+    parser.add_argument("--csv", help="Use this CSV instead of downloading the Kaggle dataset")
+    args = parser.parse_args()
+    if args.csv:
+        process_and_insert(args.csv)
+    else:
+        with tempfile.TemporaryDirectory(prefix="indoga_dataset_") as temp_dir:
+            download_and_extract_dataset(temp_dir)
+            csv_files = glob.glob(os.path.join(temp_dir, "*.csv"))
+            if len(csv_files) != 1:
+                raise ValueError(f"Expected exactly one CSV file, found {len(csv_files)}; use --csv to select one")
+            process_and_insert(csv_files[0])
+
+    # Refresh only the catalog cache; user profiles remain cached.
+    from backend.config.redis_client import redis_client
     try:
-        download_and_extract_dataset()
-        process_and_insert()
-    except Exception as e:
-        print(f"Error: {e}")
-    finally:
-        cleanup()
+        redis_client.delete("anime_db:all")
+    except Exception as exc:
+        print(f"Warning: could not clear catalog cache: {exc}")

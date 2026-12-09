@@ -1,4 +1,10 @@
 .env
+.env.*
+!.env.example
+kaggle.json
+access_token
+*.sql.gz
+*.dump
 .idea/
 __pycache__
 what_to_add.txt

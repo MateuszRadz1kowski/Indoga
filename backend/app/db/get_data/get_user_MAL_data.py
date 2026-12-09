@@ -109,9 +109,14 @@ def fetch_anilist_batch(mal_ids, media_type):
         )
 
         if response.status_code == 429:
-            print(f"AniList rate limit during MAL batch, sleeping 10s...")
-            time.sleep(10)
-            return fetch_anilist_batch(mal_ids, media_type)
+            raise RateLimitException("AniList")
+
+        if response.status_code >= 400:
+            raise AniRecException(
+                error_code="server_error",
+                detail="AniList could not process this request.",
+                status_code=503,
+            )
 
         data = response.json()
         media_list = (

@@ -10,15 +10,17 @@ from backend.app.api.exceptions import (
     AniRecException,
 )
 import time
+from threading import Lock
 from backend.config.redis_client import redis_client
 import json
 
 USER_CACHE_TTL = 86400
+_USER_FETCH_LOCKS = [Lock() for _ in range(64)]
 
 
-async def prepare_dictionary(filters, user_data):
+def prepare_dictionary(filters, user_data):
     start_time = time.time()
-    raw_data = await fetch_raw_user_data(user_data)
+    raw_data = fetch_raw_user_data(user_data)
 
     if not raw_data:
         return {}
@@ -80,7 +82,7 @@ async def prepare_dictionary(filters, user_data):
     return recommendations_dictionary
 
 
-async def fetch_raw_user_data(user_data):
+def fetch_raw_user_data(user_data):
     platform = user_data.get("platform")
     username = user_data.get("username")
 
@@ -100,21 +102,31 @@ async def fetch_raw_user_data(user_data):
     except Exception as e:
         print(f"[Redis] User cache read failed: {e}")
 
-    if platform == "AniList":
-        data = get_user_anilist_data(username)
-    elif platform == "MyAnimeList":
-        data = get_user_MAL_data(username)
-    else:
-        raise AniRecException(
-            error_code="server_error",
-            detail=f"Unknown platform: {platform}",
-            status_code=400,
-        )
-
-    if data:
+    # Several dashboard requests can ask for the same profile simultaneously.
+    # Recheck the cache after acquiring a lock to avoid duplicate API calls.
+    with _USER_FETCH_LOCKS[hash(cache_key) % len(_USER_FETCH_LOCKS)]:
         try:
-            redis_client.setex(cache_key, USER_CACHE_TTL, json.dumps(data))
+            cached = redis_client.get(cache_key)
+            if cached:
+                return json.loads(cached)
         except Exception as e:
-            print(f"[Redis] User cache write failed: {e}")
+            print(f"[Redis] User cache read failed: {e}")
 
-    return data
+        if platform == "AniList":
+            data = get_user_anilist_data(username)
+        elif platform == "MyAnimeList":
+            data = get_user_MAL_data(username)
+        else:
+            raise AniRecException(
+                error_code="server_error",
+                detail=f"Unknown platform: {platform}",
+                status_code=400,
+            )
+
+        if data:
+            try:
+                redis_client.setex(cache_key, USER_CACHE_TTL, json.dumps(data))
+            except Exception as e:
+                print(f"[Redis] User cache write failed: {e}")
+
+        return data

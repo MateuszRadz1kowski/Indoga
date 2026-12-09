@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 	subsets: ["latin"],
 });
 
-const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "https://indoga.app/";
+const BASE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://indoga.app").replace(/\/$/, "");
 export const metadata = {
 	metadataBase: new URL(BASE_URL),
 
@@ -165,7 +165,7 @@ export default function RootLayout({ children }) {
 								url: "https://github.com/MateuszRadz1kowski",
 							},
 							softwareVersion: "1.0.0",
-							image: `${BASE_URL}icon.png`,
+							image: `${BASE_URL}/icon.png`,
 						}),
 					}}
 				/>

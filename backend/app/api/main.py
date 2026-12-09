@@ -21,7 +21,7 @@ app.add_middleware(
 )
 
 @app.get("/recommendations_data/")
-async def get_recommendations(
+def get_recommendations(
     username: str = Query(None),
     platform: str = Query(None),
 
@@ -74,30 +74,30 @@ async def get_recommendations(
         "username": username,
         "platform": platform,
     }
-    data = await prepare_dictionary(filters, user_data)
+    data = prepare_dictionary(filters, user_data)
     return data
 
 @app.get("/raw_data/")
-async def get_raw_data(
+def get_raw_data(
     username: str = Query(None),
     platform: str = Query(None),
 ):
     user_data = {"username": username, "platform": platform}
-    raw_data = await fetch_raw_user_data(user_data)
+    raw_data = fetch_raw_user_data(user_data)
     return raw_data
 
 @app.get("/user_interests/")
-async def get_user_interests(
+def get_user_interests(
     username: str = Query(None),
     platform: str = Query(None),
 ):
     user_data = {"username": username, "platform": platform}
-    raw_data = await fetch_raw_user_data(user_data)
+    raw_data = fetch_raw_user_data(user_data)
     data = create_user_interests_profile(raw_data)
     return data
 
 @app.get("/verify_user/")
-async def verify_user(
+def verify_user(
     username: str = Query(None), 
     platform: str = Query(None)
 ):

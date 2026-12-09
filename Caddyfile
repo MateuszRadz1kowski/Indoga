@@ -1,0 +1,3 @@
+{$API_DOMAIN:api.indoga.app} {
+  reverse_proxy backend:8000
+}
