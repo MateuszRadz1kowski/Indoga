@@ -5,8 +5,10 @@ __pycache__
 .env*
 kaggle.json
 access_token
+*.sql
 *.sql.gz
 *.dump
+*.swp
 .git
 .idea
 *.md

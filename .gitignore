@@ -3,8 +3,10 @@
 !.env.example
 kaggle.json
 access_token
+*.sql
 *.sql.gz
 *.dump
+*.swp
 .idea/
 __pycache__
 what_to_add.txt
