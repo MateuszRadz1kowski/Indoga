@@ -1,24 +1,79 @@
+from contextlib import asynccontextmanager
 from datetime import datetime
+import os
+import time
 from typing import List, Optional
 import requests
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.anime_profile.final_recommendations_dict import prepare_dictionary, fetch_raw_user_data
 from backend.app.user_profile.create_user_interests_profile import create_user_interests_profile
 from backend.app.api.exceptions import register_exception_handlers
 from backend.config.MAL_api_key import MAL_KEY
+from backend.app.stats.schema import ensure_stats_schema
+from backend.app.stats.collector import is_bot_user_agent, stats_collector
+from backend.app.stats.router import router as stats_router
 
-app = FastAPI()
+_SKIP_STATS_PATHS = {"/ping", "/health", "/events", "/favicon.ico", "/robots.txt"}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_stats_schema()
+    stats_collector.start()
+    try:
+        yield
+    finally:
+        stats_collector.stop()
+
+
+app = FastAPI(lifespan=lifespan)
 
 register_exception_handlers(app)
 
+_allowed_origins = ["https://indoga.app", "https://www.indoga.app"]
+if os.getenv("ALLOW_LOCALHOST_CORS", "false").lower() == "true":
+    _allowed_origins.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["https://indoga.app", "https://www.indoga.app"],
+    allow_origins=_allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def stats_tracking_middleware(request: Request, call_next):
+    path = request.url.path
+    if (
+        request.method == "OPTIONS"
+        or path in _SKIP_STATS_PATHS
+        or path.startswith("/stats-api")
+        or is_bot_user_agent(request.headers.get("user-agent"))
+    ):
+        return await call_next(request)
+
+    start = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        duration_ms = int((time.perf_counter() - start) * 1000)
+        is_logged_in = bool((request.query_params.get("username") or "").strip())
+        stats_collector.enqueue_api_event(
+            endpoint=path,
+            method=request.method,
+            status_code=status_code,
+            duration_ms=duration_ms,
+            is_logged_in=is_logged_in,
+        )
+
+
+app.include_router(stats_router)
 
 @app.get("/recommendations_data/")
 def get_recommendations(

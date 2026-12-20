@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import DiscoverTab from "@/components/DiscoverTab";
 import StatsTab from "@/components/stats/StatsTab";
 import CompareTab from "@/components/compare/CompareTab";
+import { trackEvent } from "@/lib/analytics";
 
 export default function Dashboard() {
 	const [activeTab, setActiveTab] = useState("discover");
@@ -159,6 +160,12 @@ export default function Dashboard() {
 			loadProfileData();
 		}
 	}, [loadProfileData]);
+
+	useEffect(() => {
+		if (localStorage.getItem("username")) {
+			trackEvent("view", `tab_${activeTab}`);
+		}
+	}, [activeTab]);
 
 	return (
 		<div className="flex flex-col h-screen w-full bg-[#060d1b] text-slate-200 overflow-hidden">

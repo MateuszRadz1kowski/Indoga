@@ -9,6 +9,7 @@ import ComparisonGenres from "./ComparisonGenres";
 import { useToast } from "@/components/useToast";
 import { InfoTooltip } from "../tooltip/TooltipSystem";
 import { TOOLTIPS } from "../tooltip/TooltipData";
+import { trackEvent } from "@/lib/analytics";
 
 function calculateCosineSimilarity(userAScores, userBScores) {
 	const allKeys = new Set([
@@ -207,6 +208,7 @@ export default function CompareTab({ dataUserInterests }) {
 
 			const interestsData = await interestsRes.json();
 			setComparisonInterests(interestsData);
+			trackEvent("action", "compare_profile", comparisonPlatform);
 
 			toast({
 				type: "success",

@@ -40,6 +40,8 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       MAL_API_KEY: ${MAL_API_KEY:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      STATS_SESSION_SECRET: ${STATS_SESSION_SECRET:-}
     mem_limit: 256m
     cpus: 1.0
     depends_on:

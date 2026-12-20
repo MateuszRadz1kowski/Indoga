@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { useToast } from "@/components/useToast";
+import { trackEvent } from "@/lib/analytics";
 
 export default function LoginPage() {
 	const router = useRouter();
@@ -16,6 +17,7 @@ export default function LoginPage() {
 	const [isLoading, setIsLoading] = useState(false);
 
 	useEffect(() => {
+		trackEvent("view", "login_page");
 		const handleMouseMove = (e) => {
 			setMousePos({ x: e.clientX, y: e.clientY });
 		};
@@ -69,6 +71,7 @@ export default function LoginPage() {
 			});
 			localStorage.setItem("username", inputUser.trim());
 			localStorage.setItem("platform", platform);
+			trackEvent("action", "login_success", platform);
 			router.push("/dashboard");
 		} catch (error) {
 			toast({

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { trackEvent } from "@/lib/analytics";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -501,7 +502,10 @@ export default function Recommendation({
 }) {
 	const [dialogOpen, setDialogOpen] = useState(false);
 
-	const openDialog = () => setDialogOpen(true);
+	const openDialog = () => {
+		setDialogOpen(true);
+		trackEvent("action", "open_title_details", data?.format || "TITLE");
+	};
 	return (
 		<>
 			{viewMode == "grid" && <GridCard data={data} onOpen={openDialog} />}

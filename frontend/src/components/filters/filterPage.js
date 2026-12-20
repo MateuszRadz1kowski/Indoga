@@ -13,6 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Sparkles, SlidersHorizontal, RotateCcw } from "lucide-react";
 import { useToast } from "@/components/useToast";
 import { parseApiError } from "@/components/ErrorBanner";
+import { trackEvent } from "@/lib/analytics";
 import { InfoTooltip } from "@/components/tooltip/TooltipSystem";
 import { TOOLTIPS } from "@/components/tooltip/TooltipData";
 
@@ -185,6 +186,7 @@ export default function FilterPage({
 
 			const results = Object.values(data);
 			onDataUpdate(results);
+			trackEvent("action", "apply_filters", filters.media_types || "TV");
 
 			if (results.length == 0) {
 				toast({
