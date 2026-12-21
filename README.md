@@ -6,6 +6,8 @@
 
 **Personalized Anime & Manga Discovery**
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-violet.svg)](./LICENSE)
+
 </div>
 
 ---
@@ -191,6 +193,12 @@ npm run dev
 ```
 
 Go to [http://localhost:3000](http://localhost:3000) and log in with your AniList or MAL username.
+
+---
+
+## License
+
+This project is open source and licensed under the [MIT License](./LICENSE).
 
 ---
 

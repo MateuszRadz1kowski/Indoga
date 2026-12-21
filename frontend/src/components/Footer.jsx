@@ -1,6 +1,6 @@
 "use client";
 
-import { Github, Coffee, Mail, Star } from "lucide-react";
+import { Github, Coffee, Mail, Star, Scale } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -68,6 +68,21 @@ export default function Footer() {
             </TooltipTrigger>
             <TooltipContent side="top" className="bg-[#0a0f1d] border-white/10 text-xs text-slate-300">
               <p>You can contact me on email</p>
+            </TooltipContent>
+          </Tooltip>
+
+          <Separator orientation="vertical" className="hidden sm:block h-3 bg-white/10" />
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant="link" size="sm" asChild className="h-auto p-0 px-2 text-[10px] text-slate-500 hover:text-violet-400 gap-1">
+                <a href="https://github.com/MateuszRadz1kowski/Indoga/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">
+                  <Scale size={11} /> MIT License
+                </a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" className="bg-[#0a0f1d] border-white/10 text-xs text-slate-300">
+              <p>Open source under the MIT License</p>
             </TooltipContent>
           </Tooltip>
         </div>
